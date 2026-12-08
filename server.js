@@ -1,14 +1,16 @@
+
 import express from "express";
 import multer from "multer";
 
 const app = express();
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (_req, file, cb) =>
     file.mimetype?.startsWith("image/")
       ? cb(null, true)
-      : cb(new Error("Sube una imagen."))
+      : cb(new Error("Sube una imagen válida."))
 });
 
 const page = `<!doctype html>
@@ -36,13 +38,13 @@ button{width:100%;padding:14px;border:0;border-radius:13px;margin-top:12px;backg
 button:disabled{opacity:.45}
 img{display:none;width:100%;max-height:300px;object-fit:contain;margin-top:12px;border-radius:12px}
 .result{white-space:pre-wrap;line-height:1.55;font-size:14px;background:#091321;border:1px solid #29405d;padding:14px;border-radius:12px;margin-top:14px;display:none}
+.mapbox{display:none;margin-top:16px;background:#091321;border:1px solid #29405d;padding:12px;border-radius:14px}
+.mapbox h2{margin-bottom:5px}
+.mapnote{font-size:11px;color:#9aabc2;margin:5px 0 10px}
+svg{width:100%;height:auto;display:block}
 .small{font-size:11px;color:#8ea1b9;line-height:1.45;margin-top:12px}
-.tactics{display:none;margin-top:14px;background:#091321;border:1px solid #29405d;padding:12px;border-radius:12px}
-.arena{width:100%;display:block;border-radius:10px;background:#163d38}
-.legend{display:flex;gap:12px;flex-wrap:wrap;color:#b9c9dc;font-size:11px;margin-top:8px}
-.legend span{display:flex;align-items:center;gap:5px}
-.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
-.tactic-note{font-size:13px;color:#dce9f7;line-height:1.45;margin-top:9px;white-space:pre-line}
+.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:11px;color:#cbd8e8;margin-top:8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 </style>
 </head>
 <body>
@@ -55,192 +57,289 @@ img{display:none;width:100%;max-height:300px;object-fit:contain;margin-top:12px;
 
 <section class="card">
 <h2>Analizar una batalla</h2>
-<p class="muted">Selecciona una captura completa de Clash Royale. La IA analizará solo lo que pueda distinguir.</p>
+<p class="muted">Selecciona una captura completa de Clash Royale. La IA analizará las cartas, las tropas y las posiciones que pueda distinguir.</p>
 <label for="shot">＋<br><b>Elegir captura de pantalla</b><br><span class="muted">Desde Fotos de tu iPhone</span></label>
 <input id="shot" type="file" accept="image/*">
 <img id="preview" alt="Vista previa">
 <button id="go" disabled>Analizar con CLASH AI</button>
 <div id="result" class="result"></div>
 
-<section id="tactics" class="tactics">
+<div id="mapbox" class="mapbox">
 <h2>Mapa táctico aproximado</h2>
-<p class="muted">Las flechas muestran la jugada sugerida. Es un esquema orientativo, no una guía exacta de píxeles.</p>
-<svg id="arena" class="arena" viewBox="0 0 300 440" role="img" aria-label="Mapa táctico de la arena">
+<p class="mapnote">Azul: jugadas recomendadas · Rojo: amenazas detectadas. Las posiciones son orientativas.</p>
+<svg id="arena" viewBox="0 0 300 440" role="img" aria-label="Mapa esquemático de la arena">
 <defs>
-<marker id="arrowBlue" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#35b8ff"/></marker>
-<marker id="arrowRed" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#ff5b68"/></marker>
+<marker id="blueArrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+<path d="M0,0 L6,3 L0,6" fill="#32b7ff"/>
+</marker>
+<marker id="redArrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+<path d="M0,0 L6,3 L0,6" fill="#ff5364"/>
+</marker>
 </defs>
-<rect x="2" y="2" width="296" height="436" rx="12" fill="#27634f" stroke="#a8d8b2" stroke-width="2"/>
-<path d="M2 220H298" stroke="#5ca7d7" stroke-width="20"/>
-<path d="M2 220H298" stroke="#b7e3ed" stroke-width="1.5" stroke-dasharray="5 5"/>
-<rect x="72" y="205" width="34" height="30" rx="3" fill="#9c7448"/>
-<rect x="194" y="205" width="34" height="30" rx="3" fill="#9c7448"/>
-<g fill="#b6d6e8" stroke="#eaf7ff" stroke-width="1.5">
-<rect x="38" y="22" width="36" height="30" rx="5"/>
-<rect x="226" y="22" width="36" height="30" rx="5"/>
-<rect x="132" y="7" width="36" height="30" rx="5"/>
-</g>
-<g fill="#4e8ff0" stroke="#d9eaff" stroke-width="1.5">
-<rect x="38" y="388" width="36" height="30" rx="5"/>
-<rect x="226" y="388" width="36" height="30" rx="5"/>
-<rect x="132" y="403" width="36" height="30" rx="5"/>
-</g>
-<g fill="#eaf7ff" font-size="9" text-anchor="middle">
-<text x="150" y="190">RÍO</text>
-<text x="150" y="215">PUENTES</text>
-<text x="150" y="55">TORRES RIVALES</text>
-<text x="150" y="380">TUS TORRES</text>
+<rect x="8" y="8" width="284" height="424" rx="13" fill="#153a36" stroke="#527b70" stroke-width="2"/>
+<rect x="8" y="8" width="284" height="204" fill="#28504a" opacity=".55"/>
+<rect x="8" y="220" width="284" height="212" fill="#173d38" opacity=".7"/>
+<path d="M8 215 H292" stroke="#b4d6c9" stroke-width="3" stroke-dasharray="7 5"/>
+<path d="M8 180 H292 M8 250 H292" stroke="#72978b" stroke-width="1" opacity=".5"/>
+<rect x="139" y="196" width="22" height="40" rx="3" fill="#b59a65"/>
+<rect x="38" y="52" width="42" height="35" rx="5" fill="#9a6262" stroke="#e7c5a0"/>
+<rect x="220" y="52" width="42" height="35" rx="5" fill="#9a6262" stroke="#e7c5a0"/>
+<rect x="38" y="352" width="42" height="35" rx="5" fill="#477d9d" stroke="#b9dff5"/>
+<rect x="220" y="352" width="42" height="35" rx="5" fill="#477d9d" stroke="#b9dff5"/>
+<rect x="122" y="375" width="56" height="43" rx="6" fill="#477d9d" stroke="#b9dff5"/>
+<g fill="#f4f7fb" font-size="10" text-anchor="middle">
+<text x="150" y="25">ZONA ENEMIGA</text>
+<text x="150" y="428">TU LADO</text>
+<text x="150" y="216" fill="#172b28">RÍO</text>
 </g>
 <g id="arrows"></g>
 </svg>
+<div id="mapnotes" class="muted"></div>
 <div class="legend">
-<span><i class="dot" style="background:#35b8ff"></i>Tu jugada</span>
-<span><i class="dot" style="background:#ff5b68"></i>Amenaza</span>
+<span><i class="dot" style="background:#32b7ff"></i>Tu jugada</span>
+<span><i class="dot" style="background:#ff5364"></i>Amenaza</span>
 </div>
-<div id="tacticNotes" class="tactic-note"></div>
-</section>
+</div>
 
 <p class="small">Análisis por captura, no en tiempo real. La clave API permanece en el servidor.</p>
 </section>
+</main>
 
 <script>
-const shot=document.querySelector('#shot');
-const preview=document.querySelector('#preview');
-const go=document.querySelector('#go');
-const result=document.querySelector('#result');
-const tactics=document.querySelector('#tactics');
-const arrows=document.querySelector('#arrows');
-const tacticNotes=document.querySelector('#tacticNotes');
+const shot=document.querySelector("#shot");
+const preview=document.querySelector("#preview");
+const go=document.querySelector("#go");
+const result=document.querySelector("#result");
+const mapbox=document.querySelector("#mapbox");
+const arrows=document.querySelector("#arrows");
+const mapnotes=document.querySelector("#mapnotes");
 
-shot.addEventListener('change',()=>{
- const f=shot.files?.[0];
- if(!f)return;
- preview.src=URL.createObjectURL(f);
- preview.style.display='block';
- go.disabled=false;
- result.style.display='none';
- tactics.style.display='none';
+shot.addEventListener("change",()=>{
+  const f=shot.files?.[0];
+  if(!f)return;
+  preview.src=URL.createObjectURL(f);
+  preview.style.display="block";
+  go.disabled=false;
+  result.style.display="none";
+  mapbox.style.display="none";
 });
 
 function drawTactics(items){
- arrows.innerHTML='';
- let notes=[];
- for(const item of (Array.isArray(items)?items:[]).slice(0,4)){
-  const vals=[item.x1,item.y1,item.x2,item.y2].map(Number);
-  if(!vals.every(Number.isFinite)||vals.some(v=>v<0||v>100))continue;
-  const [x1,y1,x2,y2]=vals;
-  const X=v=>15+v*2.7;
-  const Y=v=>15+v*4.1;
-  const color=item.kind==='threat'?'#ff5b68':'#35b8ff';
-  const marker=item.kind==='threat'?'url(#arrowRed)':'url(#arrowBlue)';
-  const line=document.createElementNS('http://www.w3.org/2000/svg','line');
-  line.setAttribute('x1',X(x1));
-  line.setAttribute('y1',Y(y1));
-  line.setAttribute('x2',X(x2));
-  line.setAttribute('y2',Y(y2));
-  line.setAttribute('stroke',color);
-  line.setAttribute('stroke-width','4');
-  line.setAttribute('stroke-linecap','round');
-  line.setAttribute('marker-end',marker);
-  arrows.appendChild(line);
-  const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  c.setAttribute('cx',X(x2));
-  c.setAttribute('cy',Y(y2));
-  c.setAttribute('r','6');
-  c.setAttribute('fill',color);
-  arrows.appendChild(c);
-  if(item.label)notes.push('• '+item.label+(item.reason?' — '+item.reason:''));
- }
- tacticNotes.textContent=notes.join('\\n');
- tactics.style.display=notes.length?'block':'none';
+  arrows.innerHTML="";
+  mapnotes.innerHTML="";
+  const valid=Array.isArray(items)?items:[];
+  if(valid.length===0){
+    mapnotes.textContent="No se pudo determinar una posición segura con esta captura. Intenta enviar una imagen más clara y completa.";
+    mapbox.style.display="block";
+    return;
+  }
+
+  valid.forEach((t)=>{
+    const x1=15+(t.x1*2.7);
+    const y1=15+(t.y1*4.1);
+    const x2=15+(t.x2*2.7);
+    const y2=15+(t.y2*4.1);
+    const color=t.kind==="threat"?"#ff5364":"#32b7ff";
+    const marker=t.kind==="threat"?"url(#redArrow)":"url(#blueArrow)";
+    const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+    line.setAttribute("x1",x1);
+    line.setAttribute("y1",y1);
+    line.setAttribute("x2",x2);
+    line.setAttribute("y2",y2);
+    line.setAttribute("stroke",color);
+    line.setAttribute("stroke-width","4");
+    line.setAttribute("stroke-linecap","round");
+    line.setAttribute("marker-end",marker);
+    arrows.appendChild(line);
+
+    const circle=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    circle.setAttribute("cx",x2);
+    circle.setAttribute("cy",y2);
+    circle.setAttribute("r","5");
+    circle.setAttribute("fill",color);
+    arrows.appendChild(circle);
+
+    const note=document.createElement("p");
+    note.textContent=(t.kind==="threat"?"Amenaza: ":"Jugada: ")+t.label+" — "+t.reason;
+    mapnotes.appendChild(note);
+  });
+  mapbox.style.display="block";
 }
 
-go.addEventListener('click',async()=>{
- const f=shot.files?.[0];
- if(!f)return;
- go.disabled=true;
- go.textContent='Analizando…';
- result.style.display='block';
- result.textContent='Enviando captura al servidor…';
- tactics.style.display='none';
- try{
-  const form=new FormData();
-  form.append('screenshot',f);
-  const r=await fetch('/api/analyze',{method:'POST',body:form});
-  const d=await r.json();
-  if(!r.ok)throw new Error(d.error||'Error');
-  result.textContent=d.analysis||'No se recibió análisis.';
-  drawTactics(d.tactics);
- }catch(e){
-  result.textContent='No se pudo analizar: '+e.message;
- }finally{
-  go.disabled=false;
-  go.textContent='Analizar con CLASH AI';
- }
+go.addEventListener("click",async()=>{
+  const f=shot.files?.[0];
+  if(!f)return;
+  go.disabled=true;
+  go.textContent="Analizando…";
+  result.style.display="block";
+  mapbox.style.display="none";
+  result.textContent="Enviando captura al servidor…";
+  try{
+    const form=new FormData();
+    form.append("screenshot",f);
+    const r=await fetch("/api/analyze",{method:"POST",body:form});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||"Error");
+    result.textContent=d.analysis||"No se recibió análisis.";
+    drawTactics(d.tactics);
+  }catch(e){
+    result.textContent="No se pudo analizar: "+e.message;
+  }finally{
+    go.disabled=false;
+    go.textContent="Analizar con CLASH AI";
+  }
 });
 </script>
-</main>
 </body>
 </html>`;
 
-app.get("/",(_req,res)=>res.type("html").send(page));
-app.get("/api/status",(_req,res)=>res.json({ready:Boolean(process.env.OPENAI_API_KEY)}));
+app.get("/", (_req,res)=>res.type("html").send(page));
 
-app.post("/api/analyze",upload.single("screenshot"),async(req,res)=>{
- try{
-  if(!process.env.OPENAI_API_KEY)
-   return res.status(503).json({error:"Falta configurar OPENAI_API_KEY en Environment del servidor."});
-  if(!req.file)
-   return res.status(400).json({error:"No se recibió una captura."});
+app.get("/api/status", (_req,res)=>
+  res.json({ready:Boolean(process.env.OPENAI_API_KEY)})
+);
 
-  const image=`data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
-  const prompt=`Eres CLASH AI, asistente estratégico de Clash Royale. Examina solo lo que se vea claramente. Devuelve ÚNICAMENTE un objeto JSON válido, sin Markdown, con esta forma: {"analysis":"resumen y recomendación breve en español","tactics":[{"kind":"play","x1":50,"y1":85,"x2":50,"y2":65,"label":"carta y jugada","reason":"motivo breve"}]}. Usa hasta 3 elementos en tactics. kind debe ser "play" para una jugada propia o "threat" para una amenaza rival. Coordenadas x e y van de 0 a 100: x=0 izquierda, x=100 derecha; y=0 borde enemigo y y=100 borde de tus torres. x1,y1 es inicio de flecha y x2,y2 destino. Solo dibuja flechas si la captura muestra evidencia suficiente para recomendar una posición aproximada; si no, devuelve tactics: []. No inventes cartas, tropas, elixir, salud ni tiempo. Si no hay amenaza clara, recomienda conservar elixir. Indica dudas. Solo analizas esta captura, no la partida en directo.`;
-
-  const response=await fetch("https://api.openai.com/v1/responses",{
-   method:"POST",
-   headers:{
-    "Authorization":`Bearer ${process.env.OPENAI_API_KEY}`,
-    "Content-Type":"application/json"
-   },
-   body:JSON.stringify({
-    model:"gpt-4.1",
-    input:[{
-     role:"user",
-     content:[
-      {type:"input_text",text:prompt},
-      {type:"input_image",image_url:image,detail:"high"}
-     ]
-    }]
-   })
-  });
-
-  const data=await response.json();
-  if(!response.ok)
-   return res.status(response.status).json({error:data?.error?.message||"OpenAI no pudo analizar la imagen."});
-
-  const output=data.output_text||(data.output||[])
-   .flatMap(x=>x.content||[])
-   .filter(x=>x.type==="output_text")
-   .map(x=>x.text).join("\\n");
-
-  let parsed;
+app.post("/api/analyze", upload.single("screenshot"), async (req,res)=>{
   try{
-   parsed=JSON.parse(output);
-  }catch{
-   parsed={analysis:output||"No se pudo leer la respuesta.",tactics:[]};
-  }
+    if(!process.env.OPENAI_API_KEY){
+      return res.status(503).json({error:"Falta configurar OPENAI_API_KEY en Environment del servidor."});
+    }
+    if(!req.file){
+      return res.status(400).json({error:"No se recibió una captura."});
+    }
 
-  res.json({
-   analysis:typeof parsed.analysis==="string"?parsed.analysis:(output||"No se pudo leer la respuesta."),
-   tactics:Array.isArray(parsed.tactics)?parsed.tactics:[]
-  });
- }catch(e){
-  res.status(500).json({error:e.message||"Error del servidor."});
- }
+    const image="data:"+req.file.mimetype+";base64,"+
+      req.file.buffer.toString("base64");
+
+    const prompt = `
+Eres CLASH AI, un entrenador experto de Clash Royale.
+Analiza la captura y responde en español.
+No inventes cartas, tropas, elixir, salud ni tiempo.
+Identifica las cartas propias visibles y las amenazas enemigas visibles.
+Da recomendaciones concretas de ataque o defensa, pero solo cuando la imagen permita hacerlo.
+Explica qué carta usar y por qué. Si no puedes distinguir una carta, dilo claramente.
+
+También debes crear entre 0 y 3 flechas tácticas cuando la imagen permita recomendar una posición.
+Las coordenadas son porcentajes de la arena:
+x=0 es el borde izquierdo, x=100 el derecho.
+y=0 es el borde enemigo, y=100 tu lado.
+kind="play" para una jugada propia y kind="threat" para una amenaza enemiga.
+Cada flecha va desde x1,y1 hasta x2,y2.
+Las posiciones son aproximadas, no coordenadas exactas del juego.
+No inventes amenazas ni jugadas si la captura no aporta evidencia.
+Si la imagen no muestra una batalla reconocible, devuelve tactics vacío.
+`;
+
+    const schema={
+      type:"object",
+      additionalProperties:false,
+      properties:{
+        analysis:{type:"string"},
+        tactics:{
+          type:"array",
+          maxItems:3,
+          items:{
+            type:"object",
+            additionalProperties:false,
+            properties:{
+              kind:{type:"string",enum:["play","threat"]},
+              x1:{type:"number"},
+              y1:{type:"number"},
+              x2:{type:"number"},
+              y2:{type:"number"},
+              label:{type:"string"},
+              reason:{type:"string"}
+            },
+            required:["kind","x1","y1","x2","y2","label","reason"]
+          }
+        }
+      },
+      required:["analysis","tactics"]
+    };
+
+    const response=await fetch("https://api.openai.com/v1/responses",{
+      method:"POST",
+      headers:{
+        "Authorization":"Bearer "+process.env.OPENAI_API_KEY,
+        "Content-Type":"application/json"
+      },
+      body:JSON.stringify({
+        model:"gpt-4.1",
+        text:{
+          format:{
+            type:"json_schema",
+            name:"clash_tactics",
+            strict:true,
+            schema:schema
+          }
+        },
+        input:[{
+          role:"user",
+          content:[
+            {type:"input_text",text:prompt},
+            {type:"input_image",image_url:image,detail:"high"}
+          ]
+        }]
+      })
+    });
+
+    const data=await response.json();
+
+    if(!response.ok){
+      return res.status(response.status).json({
+        error:data?.error?.message||"OpenAI no pudo analizar la imagen."
+      });
+    }
+
+    const output=data.output_text||
+      (data.output||[])
+        .flatMap(item=>item.content||[])
+        .filter(item=>item.type==="output_text")
+        .map(item=>item.text)
+        .join("\n");
+
+    let parsed;
+    try{
+      parsed=JSON.parse(output);
+    }catch{
+      const match=output.match(/\{[\s\S]*\}/);
+      if(match)parsed=JSON.parse(match[0]);
+    }
+
+    if(!parsed||typeof parsed.analysis!=="string"){
+      return res.status(502).json({
+        error:"La IA no devolvió un análisis válido. Intenta otra vez."
+      });
+    }
+
+    const tactics=Array.isArray(parsed.tactics)
+      ?parsed.tactics.filter(t=>
+        t &&
+        ["play","threat"].includes(t.kind) &&
+        ["x1","y1","x2","y2"].every(k=>
+          Number.isFinite(t[k]) && t[k]>=0 && t[k]<=100
+        ) &&
+        typeof t.label==="string" &&
+        typeof t.reason==="string"
+      ).slice(0,3)
+      :[];
+
+    res.json({
+      analysis:parsed.analysis,
+      tactics:tactics
+    });
+
+  }catch(e){
+    res.status(500).json({
+      error:e.message||"Error del servidor."
+    });
+  }
 });
 
 app.use((err,_req,res,_next)=>
- res.status(400).json({error:err.message||"Error al procesar imagen."})
+  res.status(400).json({error:err.message||"Error al procesar imagen."})
 );
 
-app.listen(process.env.PORT||10000,"0.0.0.0",()=>console.log("CLASH AI listo"));
+app.listen(process.env.PORT||10000,"0.0.0.0",()=>{
+  console.log("CLASH AI listo");
+});
