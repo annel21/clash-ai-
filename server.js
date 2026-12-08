@@ -1,4 +1,3 @@
-
 import express from "express";
 import multer from "multer";
 
@@ -63,8 +62,8 @@ svg{width:100%;height:auto;display:block}
 <div id="result" class="result"></div>
 <div id="mapbox" class="mapbox">
 <h2>Mapa táctico aproximado</h2>
-<p class="mapnote">Círculo azul: punto recomendado de despliegue. Rojo: amenaza enemiga.</p>
-<svg id="arena" viewBox="0 0 300 440" role="img" aria-label="Mapa esquemático de la arena">
+<p class="mapnote">El círculo azul marca el despliegue recomendado. La flecha indica la dirección de la jugada. Rojo señala amenazas.</p>
+<svg viewBox="0 0 300 440" role="img" aria-label="Mapa esquemático de la arena">
 <defs>
 <marker id="blueArrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
 <path d="M0,0 L6,3 L0,6" fill="#32b7ff"/>
@@ -77,7 +76,6 @@ svg{width:100%;height:auto;display:block}
 <rect x="8" y="8" width="284" height="204" fill="#28504a" opacity=".55"/>
 <rect x="8" y="220" width="284" height="212" fill="#173d38" opacity=".7"/>
 <path d="M8 215 H292" stroke="#b4d6c9" stroke-width="3" stroke-dasharray="7 5"/>
-<path d="M8 180 H292 M8 250 H292" stroke="#72978b" stroke-width="1" opacity=".5"/>
 <rect x="139" y="196" width="22" height="40" rx="3" fill="#b59a65"/>
 <rect x="38" y="52" width="42" height="35" rx="5" fill="#9a6262" stroke="#e7c5a0"/>
 <rect x="220" y="52" width="42" height="35" rx="5" fill="#9a6262" stroke="#e7c5a0"/>
@@ -126,8 +124,8 @@ function drawTactics(items){
   markers.innerHTML="";
   mapnotes.innerHTML="";
   const valid=Array.isArray(items)?items:[];
-  if(valid.length===0){
-    mapnotes.textContent="No se pudo determinar una posición segura con esta captura. Prueba con una imagen más clara.";
+  if(!valid.length){
+    mapnotes.textContent="No se pudo determinar una posición segura con esta captura.";
     mapbox.style.display="block";
     return;
   }
@@ -155,23 +153,14 @@ function drawTactics(items){
     const circle=document.createElementNS("http://www.w3.org/2000/svg","circle");
     circle.setAttribute("cx",x2);
     circle.setAttribute("cy",y2);
-    circle.setAttribute("r",threat?"6":"10");
-    circle.setAttribute("fill","none");
+    circle.setAttribute("r",threat?"6":"11");
+    circle.setAttribute("fill",threat?"none":"rgba(50,183,255,.18)");
     circle.setAttribute("stroke",color);
     circle.setAttribute("stroke-width","3");
     markers.appendChild(circle);
 
-    if(!threat){
-      const center=document.createElementNS("http://www.w3.org/2000/svg","circle");
-      center.setAttribute("cx",x2);
-      center.setAttribute("cy",y2);
-      center.setAttribute("r","3");
-      center.setAttribute("fill",color);
-      markers.appendChild(center);
-    }
-
     const note=document.createElement("p");
-    note.textContent=(threat?"Amenaza: ":"Coloca aquí: ")+t.label+" — "+t.reason;
+    note.textContent=(threat?"Amenaza detectada: ":"Punto de despliegue: ")+t.label+" — "+t.reason;
     mapnotes.appendChild(note);
   });
   mapbox.style.display="block";
@@ -222,22 +211,28 @@ app.post("/api/analyze", upload.single("screenshot"), async (req,res)=>{
 Eres CLASH AI, entrenador experto de Clash Royale.
 Analiza la captura y responde en español.
 No inventes cartas, tropas, elixir, salud ni tiempo.
-Identifica las cuatro cartas disponibles en la mano del jugador, si son visibles.
-Recomienda solamente cartas que estén visibles en la mano.
+Identifica las cartas propias visibles en la mano.
+Recomienda solamente cartas que estén visibles y disponibles.
 Explica qué carta usar y por qué.
 Si no puedes distinguir una carta, dilo claramente.
 
-Crea hasta tres indicaciones tácticas cuando la imagen lo permita.
-Las coordenadas son porcentajes de la arena:
-x=0 izquierda, x=100 derecha.
+Genera hasta tres tácticas cuando exista evidencia suficiente.
+Coordenadas de arena en porcentajes:
+x=0 borde izquierdo, x=100 borde derecho.
 y=0 borde enemigo, y=100 lado del jugador.
-kind="play" para jugada propia y kind="threat" para amenaza.
-x2,y2 debe ser el punto donde colocar la carta si kind es play.
-x1,y1 es el inicio de la flecha.
-Para amenazas, x2,y2 debe señalar la posición visible de la amenaza.
-Usa posiciones aproximadas y prudentes.
-No inventes posiciones si no hay evidencia.
-Si no se distingue una batalla, devuelve tactics vacío.
+
+Para kind="play":
+x2,y2 debe ser el punto recomendado para soltar la carta.
+x1,y1 debe iniciar la flecha desde la posición aproximada de la tropa enemiga o desde tu torre.
+label debe indicar el nombre de la carta y el carril.
+reason debe explicar brevemente la posición y el motivo.
+
+Para kind="threat":
+x2,y2 debe señalar la ubicación aproximada de la amenaza visible.
+No inventes posiciones ni amenazas.
+No recomiendes cartas que no estén visibles en la mano.
+Si no hay evidencia suficiente, devuelve tactics vacío.
+Las posiciones son aproximadas, no coordenadas exactas del juego.
 `;
 
     const schema={
